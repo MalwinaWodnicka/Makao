@@ -1,4 +1,4 @@
-%YAML 1.1
+﻿%YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
 --- !u!29 &1
 OcclusionCullingSettings:
@@ -143,6 +143,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 5134912635620665596, guid: d640b2d663b60af4688d0055e36ef5cb, type: 3}
   m_PrefabInstance: {fileID: 3109220839553569178}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &483264409 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8872618159701577648, guid: d640b2d663b60af4688d0055e36ef5cb, type: 3}
+  m_PrefabInstance: {fileID: 3109220839553569178}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
 --- !u!1 &519420028
 GameObject:
   m_ObjectHideFlags: 0
@@ -276,6 +287,11 @@ MonoBehaviour:
   - {fileID: 875975446}
   - {fileID: 211444862}
   discardPilePanel: {fileID: 483264408}
+  drawCardButton: {fileID: 483264409}
+  firstPlayerStrategy: 1
+  secondPlayerStrategy: 2
+  thirdPlayerStrategy: 3
+  botTurnDelay: 0.5
   currentPlayerIndex: 0
   playDirection: 1
   numberCardsToDraw: 0

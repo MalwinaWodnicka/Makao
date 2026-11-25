@@ -1,6 +1,5 @@
-
+ï»¿
 using System.Collections.Generic;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -12,6 +11,12 @@ public class GameManager : MonoBehaviour
     [SerializeField] private CardImages cardImages;
     [SerializeField] private Transform[] handPanel;
     [SerializeField] private Transform discardPilePanel;
+    [SerializeField] private Button drawCardButton;
+
+    [SerializeField] private PlayerStrategy firstPlayerStrategy = PlayerStrategy.Random;
+    [SerializeField] private PlayerStrategy secondPlayerStrategy = PlayerStrategy.Offensive;
+    [SerializeField] private PlayerStrategy thirdPlayerStrategy = PlayerStrategy.Passive;
+    [SerializeField] private float botTurnDelay = 0.5f;
 
     public int currentPlayerIndex = 0;
     public int playDirection = 1;
@@ -21,9 +26,45 @@ public class GameManager : MonoBehaviour
     public CardRank? requestedRank = null;
     public CardSuit? requestedSuit = null;
 
+    private bool gameOver = false;
+    private float nextBotTurnTime = 0f;
+
     void Start()
     {
         StartGame();
+    }
+
+    void Update()
+    {
+        if (gameOver || Time.time < nextBotTurnTime)
+        {
+            return;
+        }
+
+        Player player = players[currentPlayerIndex];
+        if (player.Strategy == PlayerStrategy.Manual)
+        {
+            return;
+        }
+
+        List<Card> legalCards = new List<Card>();
+        foreach (Card card in player.Hand)
+        {
+            if (IsMoveLegal(card))
+            {
+                legalCards.Add(card);
+            }
+        }
+
+        Card cardToPlay = BotStrategy.ChooseCard(player.Strategy, legalCards);
+        if (cardToPlay != null)
+        {
+            TryPlayCard(player, cardToPlay);
+        }
+        else
+        {
+            DrawCard(player);
+        }
     }
 
     void StartGame()
@@ -32,13 +73,14 @@ public class GameManager : MonoBehaviour
         deck.Shuffle();
 
         players = new List<Player>();
+        PlayerStrategy[] strategies = { firstPlayerStrategy, secondPlayerStrategy, thirdPlayerStrategy };
 
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < strategies.Length; i++)
         {
-            players.Add(new Player("Gracz " + (i + 1)));
+            players.Add(new Player("Gracz " + (i + 1), strategies[i]));
         }
 
-        // Rozdajemy po 5 kart ka¿demu graczowi
+        // Rozdajemy po 5 kart kazdemu graczowi
         for (int round = 0; round < 5; round++)
         {
             foreach (Player player in players)
@@ -48,7 +90,9 @@ public class GameManager : MonoBehaviour
         }
 
         topCard = deck.DrawCard();
-        Debug.Log("Start gry.");
+        nextBotTurnTime = Time.time + botTurnDelay;
+        Player firstPlayer = players[currentPlayerIndex];
+        Debug.Log($"Start gry. Tura gracza: {firstPlayer.Name} ({firstPlayer.Strategy})");
         UpdateUI();
     }
 
@@ -63,7 +107,9 @@ public class GameManager : MonoBehaviour
             currentPlayerIndex += playDirection;
             WrapPlayerIndex();
         }
-        Debug.Log($"Tura gracza: {players[currentPlayerIndex].Name}");
+        nextBotTurnTime = Time.time + botTurnDelay;
+        Player nextPlayer = players[currentPlayerIndex];
+        Debug.Log($"Tura gracza: {nextPlayer.Name} ({nextPlayer.Strategy})");
     }
 
     private void WrapPlayerIndex()
@@ -103,19 +149,19 @@ public class GameManager : MonoBehaviour
             return false;
         }
 
-        // Pominiêcie tury
+        // Pominiecie tury
         if (turnToSkip > 0)
         {
             return cardToPlay.Rank == CardRank.Four;
         }
 
-        // ¯¹danie Jack'a
+        // Å»Ä…danie Jack'a
         if (requestedRank.HasValue)
         {
             return cardToPlay.Rank == requestedRank.Value || cardToPlay.Rank == CardRank.Jack || cardToPlay.Rank == CardRank.Queen;
         }
 
-        // ¯¹danie Ace
+        // Å»Ä…danie Ace
         if (requestedSuit.HasValue)
         {
             return cardToPlay.Suit == requestedSuit.Value || cardToPlay.Rank == CardRank.Ace || cardToPlay.Rank == CardRank.Queen;
@@ -138,18 +184,17 @@ public class GameManager : MonoBehaviour
 
     public void TryPlayCard(Player player, Card card)
     {
-        Debug.Log("Klikniêto przycisk karty: " + card.Rank + " of " + card.Suit);
-        if (players[currentPlayerIndex] != player)
+        if (gameOver || players[currentPlayerIndex] != player)
         {
-            Debug.Log("Tura z³ego gracza");
+            Debug.Log("Tura zÅ‚ego gracza");
             return;
         }
 
-        if (IsMoveLegal(card))
+        if (player.Hand.Contains(card) && IsMoveLegal(card))
         {
             player.RemoveCard(card);
             topCard = card;
-            Debug.Log($"{player.Name} zagra³ {card}");
+            Debug.Log($"{player.Name} zagraÅ‚ {card}");
 
             if (card.Rank != CardRank.Jack)
             {
@@ -162,7 +207,16 @@ public class GameManager : MonoBehaviour
             }
 
             ApplySpecialCardEffect(card);
-            NextPlayer();
+            if (player.Hand.Count == 0)
+            {
+                gameOver = true;
+                Debug.Log($"Wygrywa {player.Name} ({player.Strategy}).");
+            }
+            else
+            {
+                NextPlayer();
+            }
+
             UpdateUI();
         }
         else
@@ -173,29 +227,58 @@ public class GameManager : MonoBehaviour
 
     public void DrawCard(Player player)
     {
-        if (players[currentPlayerIndex] != player)
+        if (gameOver || players[currentPlayerIndex] != player)
         {
             return;
         }
 
         int drawCount = numberCardsToDraw > 0 ? numberCardsToDraw : 1;
+        int cardsDrawn = 0;
 
         for (int i = 0; i < drawCount; i++)
         {
             Card drawnCard = deck.DrawCard();
-            if (drawnCard != null)
+            if (drawnCard == null)
             {
-                player.AddCard(drawnCard);
+                break;
             }
+
+            player.AddCard(drawnCard);
+            cardsDrawn++;
         }
 
-        Debug.Log($"{player.Name} dobra³ {drawCount} kart");
+        Debug.Log($"{player.Name} dobraÅ‚ {cardsDrawn} kart");
         numberCardsToDraw = 0;
         requestedSuit = null;
         requestedRank = null;
 
-        NextPlayer();
+        if (cardsDrawn == 0 && turnToSkip == 0 && !CanAnyPlayerPlay())
+        {
+            gameOver = true;
+            Debug.Log("Partia nierozstrzygniÄ™ta. Talia jest pusta i Å¼aden gracz nie moÅ¼e zagraÄ‡ karty.");
+        }
+        else
+        {
+            NextPlayer();
+        }
+
         UpdateUI();
+    }
+
+    private bool CanAnyPlayerPlay()
+    {
+        foreach (Player player in players)
+        {
+            foreach (Card card in player.Hand)
+            {
+                if (IsMoveLegal(card))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private void ApplySpecialCardEffect(Card card)
@@ -205,17 +288,21 @@ public class GameManager : MonoBehaviour
             case CardRank.Two:
                 numberCardsToDraw += 2;
                 break;
+
             case CardRank.Three:
                 numberCardsToDraw += 3;
                 break;
+
             case CardRank.Four:
                 turnToSkip += 1;
                 break;
+
             case CardRank.Jack:
                 CardRank[] possibleRanks = { CardRank.Five, CardRank.Six, CardRank.Seven, CardRank.Eight, CardRank.Nine, CardRank.Ten, };
                 requestedRank = possibleRanks[Random.Range(0, possibleRanks.Length)];
-                Debug.Log($"Zosta³ zagrany Jack. ¯¹dana karta: {requestedRank.Value}");
+                Debug.Log($"ZostaÅ‚ zagrany Jack. Å»Ä…dana karta: {requestedRank.Value}");
                 break;
+
             case CardRank.King:
                 if (card.Suit == CardSuit.Hearts)
                 {
@@ -237,6 +324,11 @@ public class GameManager : MonoBehaviour
 
     private void UpdateUI()
     {
+        bool manualTurn = !gameOver && players[currentPlayerIndex].Strategy == PlayerStrategy.Manual;
+        if (drawCardButton != null)
+        {
+            drawCardButton.interactable = manualTurn;
+        }
 
         foreach (Transform child in discardPilePanel)
         {
@@ -270,6 +362,7 @@ public class GameManager : MonoBehaviour
                     Button btn = view.GetComponent<Button>();
                     if (btn != null)
                     {
+                        btn.interactable = manualTurn && i == currentPlayerIndex;
                         Player owner = players[i];
                         Card cardToPlay = card;
 
@@ -282,6 +375,10 @@ public class GameManager : MonoBehaviour
 
     public void OnDrawCardButtonClicked()
     {
-        DrawCard(players[currentPlayerIndex]);
+        Player player = players[currentPlayerIndex];
+        if (player.Strategy == PlayerStrategy.Manual)
+        {
+            DrawCard(player);
+        }
     }
 }
